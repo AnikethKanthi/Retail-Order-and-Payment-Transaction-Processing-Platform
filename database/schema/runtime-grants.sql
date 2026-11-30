@@ -14,5 +14,9 @@ GRANT USAGE ON SCHEMA inventory_service TO retail_inventory_app;
 GRANT SELECT, INSERT, UPDATE ON inventory_service.inventory TO retail_inventory_app;
 GRANT SELECT, INSERT, UPDATE ON inventory_service.reservations TO retail_inventory_app;
 
+GRANT SELECT, INSERT, UPDATE, DELETE ON order_service.event_outbox TO retail_order_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON payment_service.event_outbox TO retail_payment_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON inventory_service.event_outbox TO retail_inventory_app;
+
 -- No grants for notification-service: it has no persistence in this phase.
 -- New tables require explicit grants in a reviewed deployment change.

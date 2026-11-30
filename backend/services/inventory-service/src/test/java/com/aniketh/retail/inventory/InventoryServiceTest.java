@@ -1,5 +1,6 @@
 package com.aniketh.retail.inventory;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -22,6 +23,7 @@ class InventoryServiceTest {
     private final ReserveRequest request = new ReserveRequest("SKU", "WH", 3L);
 
     @Mock InventoryRepository repository;
+    @Mock ApplicationEventPublisher events;
     @InjectMocks InventoryService service;
 
     @Test

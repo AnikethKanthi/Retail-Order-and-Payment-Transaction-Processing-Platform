@@ -2,20 +2,18 @@
 
 Maven module: `com.aniketh.retail:notification-service`.
 
-Has no persisted tables or database role in this phase. Consume events rather
-than querying other service schemas. See
-[database ownership](../../../docs/database-design.md).
+Consumes the five versioned retail Kafka topics and logs receipt.
+See the [Kafka event contracts and setup](../../../docs/kafka-event-design.md).
+The service requires no database.
 
-This initialization contains a module descriptor and baseline configuration only.
-There is no application entry point or business logic yet. The module builds as
-an ordinary JAR; it is not an executable Spring Boot application at this stage.
+From `backend/` in PowerShell:
 
-- Configuration: `src/main/resources/application.yml`.
-- Default future HTTP port: `8084`; override with `SERVER_PORT`.
-- Java package convention: `com.aniketh.retail.notification`.
-- Build from `backend/`: `sh ./mvnw -pl services/notification-service -am clean verify`
-  (Windows: `mvnw.cmd`).
-- See [backend setup](../../README.md) for prerequisites and conventions.
+```powershell
+.\mvnw.cmd -pl services/notification-service -am clean verify
+$env:RETAIL_EVENTS_ENABLED = "true"
+$env:KAFKA_BOOTSTRAP_SERVERS = "localhost:9092"
+java -jar services/notification-service/target/notification-service-0.1.0-SNAPSHOT.jar
+```
 
-TODO: Add an application entry point, activate `spring-boot-maven-plugin` in this
-module's build plugins, and implement the service in a later phase.
+The health endpoint listens on port `8084` by default. Set `SERVER_PORT` to
+override it.

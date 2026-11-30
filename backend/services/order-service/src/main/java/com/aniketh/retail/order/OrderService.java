@@ -1,5 +1,7 @@
 package com.aniketh.retail.order;
 
+import com.aniketh.retail.events.RetailEvents;
+import org.springframework.context.ApplicationEventPublisher;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
@@ -23,11 +25,13 @@ class OrderService {
     private final OrderRepository orders;
     private final OrderItemRepository items;
     private final JdbcTemplate jdbc;
+    private final ApplicationEventPublisher events;
 
-    OrderService(OrderRepository orders, OrderItemRepository items, JdbcTemplate jdbc) {
+    OrderService(OrderRepository orders, OrderItemRepository items, JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.orders = orders;
         this.items = items;
         this.jdbc = jdbc;
+        this.events = events;
     }
 
     @Transactional
@@ -54,6 +58,8 @@ class OrderService {
         }
 
         Order saved = orders.saveAndFlush(candidate);
+        events.publishEvent(new RetailEvents.Event(
+                new RetailEvents.OrderCreated(saved.id, saved.customerId, saved.totalAmount, saved.currency)));
         return new Creation(OrderResponse.from(saved, saved.items), true);
     }
 

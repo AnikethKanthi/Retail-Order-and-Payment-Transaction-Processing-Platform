@@ -1,5 +1,7 @@
 package com.aniketh.retail.payment;
 
+import com.aniketh.retail.events.RetailEvents;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -14,11 +16,14 @@ class PaymentService {
     private final PaymentRepository payments;
     private final OrderClient orders;
     private final MockPaymentProvider provider;
+    private final ApplicationEventPublisher events;
 
-    PaymentService(PaymentRepository payments, OrderClient orders, MockPaymentProvider provider) {
+    PaymentService(PaymentRepository payments, OrderClient orders, MockPaymentProvider provider,
+                   ApplicationEventPublisher events) {
         this.payments = payments;
         this.orders = orders;
         this.provider = provider;
+        this.events = events;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -76,7 +81,10 @@ class PaymentService {
 
         PaymentTransaction transaction = provider.complete(payment, outcome);
         payments.append(transaction);
-        return payments.complete(transaction);
+        Payment completed = payments.complete(transaction);
+        events.publishEvent(new RetailEvents.Event(new RetailEvents.PaymentCompleted(completed.id(),
+                completed.orderId(), completed.amount(), completed.currency(), completed.status() == PaymentStatus.SUCCESS)));
+        return completed;
     }
 
     private static ResponseStatusException notFound() {

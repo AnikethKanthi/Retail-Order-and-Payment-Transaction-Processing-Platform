@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: classpath:retail-kafka.yml
   application:
     name: payment-service
   datasource:
@@ -23,3 +25,7 @@ payment:
 
 server:
   port: ${SERVER_PORT:8082}
+
+retail:
+  events:
+    outbox-schema: payment_service

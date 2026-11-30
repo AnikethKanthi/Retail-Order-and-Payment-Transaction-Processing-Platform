@@ -1,5 +1,6 @@
 package com.aniketh.retail.payment;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -27,6 +28,7 @@ class PaymentServiceTest {
     @Mock PaymentRepository payments;
     @Mock OrderClient orders;
     @Mock MockPaymentProvider provider;
+    @Mock ApplicationEventPublisher events;
     @InjectMocks PaymentService service;
 
     @Test

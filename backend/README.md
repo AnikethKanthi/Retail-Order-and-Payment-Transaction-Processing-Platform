@@ -3,8 +3,8 @@
 The backend is a Maven reactor with a parent POM, four service modules, and one
 shared library. The [Order Service](services/order-service/README.md),
 [Payment Service](services/payment-service/README.md) and
-[Inventory Service](services/inventory-service/README.md) are runnable. The
-Notification Service currently contains build and configuration scaffolding.
+[Inventory Service](services/inventory-service/README.md) are runnable, along
+with the [Notification Service](services/notification-service/README.md).
 
 ## Prerequisites
 
@@ -43,7 +43,7 @@ Build a service and its reactor dependencies:
 ```
 
 The reactor builds the shared JAR before dependent services. `verify` runs the
-Order, Payment, and Inventory Service tests and packages their executable Spring Boot JARs.
+service tests and packages their executable Spring Boot JARs.
 
 If Maven cannot remove generated output in a OneDrive checkout, use a dedicated
 build directory outside OneDrive. From the repository root in PowerShell:
@@ -75,7 +75,8 @@ parent instead of repeating them across services.
 
 Services declare Spring Web, Validation, Actuator, and test starters. The Order
 Service uses JPA. The Payment and Inventory services use JDBC. All three use
-the PostgreSQL driver and activate the centrally managed Boot Maven plugin.
+the PostgreSQL driver. All four services activate the centrally managed Boot
+Maven plugin.
 When an application main class is added, declare the plugin in that service's
 `build/plugins` to enable executable JAR packaging. Keep `retail-shared` a normal
 library JAR without Boot repackaging.

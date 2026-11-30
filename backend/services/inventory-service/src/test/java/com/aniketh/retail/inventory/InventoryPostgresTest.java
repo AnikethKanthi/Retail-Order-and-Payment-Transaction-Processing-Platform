@@ -1,6 +1,9 @@
 package com.aniketh.retail.inventory;
 
+import com.aniketh.retail.events.RetailEvents;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.validation.ConstraintViolationException;
+import org.apache.kafka.common.serialization.StringDeserializer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -9,9 +12,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.kafka.core.DefaultKafkaConsumerFactory;
+import org.springframework.kafka.test.EmbeddedKafkaBroker;
+import org.springframework.kafka.test.context.EmbeddedKafka;
+import org.springframework.kafka.test.utils.KafkaTestUtils;
+import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Duration;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.Callable;
@@ -24,13 +34,49 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest
+@SpringBootTest(properties = {"retail.events.enabled=true", "retail.events.partitions=1",
+        "spring.kafka.admin.fail-fast=true"})
+@EmbeddedKafka(kraft = true)
+@DirtiesContext
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "INVENTORY_DB_TEST", matches = "true")
 class InventoryPostgresTest {
     @Autowired InventoryService service;
     @Autowired JdbcTemplate jdbc;
     @Autowired MockMvc mvc;
+    @Autowired EmbeddedKafkaBroker broker;
+    @Autowired ObjectMapper json;
+
+    @Test
+    void relaysCommittedReservationAndRejectedRequestToKafka() throws Exception {
+        String sku = stock(2);
+        UUID successful = UUID.randomUUID();
+        UUID rejected = UUID.randomUUID();
+        String[] topics = {RetailEvents.INVENTORY_RESERVED, RetailEvents.INVENTORY_FAILED};
+        var config = KafkaTestUtils.consumerProps("inventory-outbox-test", "false", broker);
+        try (var consumer = new DefaultKafkaConsumerFactory<>(config, new StringDeserializer(), new StringDeserializer())
+                .createConsumer()) {
+            consumer.subscribe(List.of(topics));
+            service.reserve(successful, new ReserveRequest(sku, "WH", 2L));
+            assertThat(reserveStatus(rejected, new ReserveRequest(sku, "WH", 1L))).isEqualTo(409);
+
+            var expected = new HashSet<>(List.of(successful.toString(), rejected.toString()));
+            var deadline = System.nanoTime() + Duration.ofSeconds(15).toNanos();
+            while (!expected.isEmpty() && System.nanoTime() < deadline) {
+                for (var record : consumer.poll(Duration.ofMillis(250))) {
+                    if (!expected.remove(record.key())) {
+                        continue;
+                    }
+                    var event = json.readTree(record.value());
+                    assertThat(event.path("version").asInt()).isEqualTo(1);
+                    assertThat(event.path("payload").path("reservationId").asText()).isEqualTo(record.key());
+                    assertThat(record.topic()).isEqualTo(record.key().equals(successful.toString())
+                            ? RetailEvents.INVENTORY_RESERVED : RetailEvents.INVENTORY_FAILED);
+                }
+            }
+            assertThat(expected).isEmpty();
+        }
+    }
 
     @Test
     void competingReservationsCannotOversell() throws Exception {

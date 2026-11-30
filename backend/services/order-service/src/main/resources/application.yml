@@ -1,4 +1,6 @@
 spring:
+  config:
+    import: classpath:retail-kafka.yml
   application:
     name: order-service
   jackson:
@@ -21,3 +23,7 @@ spring:
 
 server:
   port: ${SERVER_PORT:8081}
+
+retail:
+  events:
+    outbox-schema: order_service

@@ -1,5 +1,6 @@
 package com.aniketh.retail.order;
 
+import org.springframework.context.ApplicationEventPublisher;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -26,6 +27,7 @@ class OrderServiceTest {
     @Mock OrderRepository orders;
     @Mock OrderItemRepository items;
     @Mock JdbcTemplate jdbc;
+    @Mock ApplicationEventPublisher events;
     @InjectMocks OrderService service;
 
     @Test
