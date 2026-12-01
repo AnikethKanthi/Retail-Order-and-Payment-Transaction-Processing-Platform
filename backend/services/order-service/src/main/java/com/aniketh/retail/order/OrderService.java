@@ -2,6 +2,7 @@ package com.aniketh.retail.order;
 
 import com.aniketh.retail.events.RetailEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotNull;
 import org.springframework.data.domain.Page;
@@ -26,6 +27,8 @@ class OrderService {
     private final OrderItemRepository items;
     private final JdbcTemplate jdbc;
     private final ApplicationEventPublisher events;
+    @Value("${retail.checkout.enabled:false}")
+    private boolean checkoutEnabled;
 
     OrderService(OrderRepository orders, OrderItemRepository items, JdbcTemplate jdbc, ApplicationEventPublisher events) {
         this.orders = orders;
@@ -82,9 +85,20 @@ class OrderService {
     @Transactional
     public OrderResponse updateStatus(UUID id, OrderStatus status) {
         Order order = orders.findForStatusUpdate(id).orElseThrow(() -> OrderException.notFound(id));
+        if (checkoutEnabled) {
+            throw OrderException.checkoutManaged();
+        }
         order.transitionTo(status);
         orders.flush();
         return OrderResponse.from(order, items.findByOrder_IdOrderByLineNumberAsc(id));
+    }
+
+    @Transactional(readOnly = true)
+    public void requireCheckoutPayment(UUID id, UUID paymentId) {
+        Order order = orders.findById(id).orElseThrow(() -> OrderException.notFound(id));
+        if (!paymentId.equals(order.checkoutPaymentId) || order.status != OrderStatus.PENDING_PAYMENT) {
+            throw OrderException.checkoutNotReady();
+        }
     }
 
     private Order buildOrder(String key, CreateOrderRequest request) {

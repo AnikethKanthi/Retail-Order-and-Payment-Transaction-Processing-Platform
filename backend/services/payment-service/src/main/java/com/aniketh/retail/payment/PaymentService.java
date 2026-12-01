@@ -2,6 +2,7 @@ package com.aniketh.retail.payment;
 
 import com.aniketh.retail.events.RetailEvents;
 import org.springframework.context.ApplicationEventPublisher;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -17,6 +18,8 @@ class PaymentService {
     private final OrderClient orders;
     private final MockPaymentProvider provider;
     private final ApplicationEventPublisher events;
+    @Value("${retail.checkout.enabled:false}")
+    private boolean checkoutEnabled;
 
     PaymentService(PaymentRepository payments, OrderClient orders, MockPaymentProvider provider,
                    ApplicationEventPublisher events) {
@@ -28,6 +31,9 @@ class PaymentService {
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public Initiation initiate(String key, InitiatePaymentRequest request) {
+        if (checkoutEnabled && !key.equals("checkout-" + request.orderId())) {
+            throw conflict("Payment initiation is managed by checkout.");
+        }
         payments.lockInitiation(key, request.orderId());
         var existing = payments.findByKey(key);
         if (existing.isPresent()) {
@@ -77,6 +83,9 @@ class PaymentService {
         }
         if (payment.status() != PaymentStatus.PENDING) {
             throw conflict("The payment already has a different final status.");
+        }
+        if (checkoutEnabled) {
+            orders.requireCheckoutPayment(payment.orderId(), payment.id());
         }
 
         PaymentTransaction transaction = provider.complete(payment, outcome);

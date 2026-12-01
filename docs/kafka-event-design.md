@@ -12,6 +12,7 @@ services if the broker requires different values.
 | Topic | Producer | Kafka key | JSON payload |
 | --- | --- | --- | --- |
 | `order-created.v1` | Order | Order ID | `orderId`, `customerId`, `totalAmount`, `currency` |
+| `order-status-changed.v1` | Order | Order ID | `orderId`, `status` |
 | `payment-success.v1` | Payment | Order ID | `paymentId`, `orderId`, `amount`, `currency`, `success: true` |
 | `payment-failed.v1` | Payment | Order ID | `paymentId`, `orderId`, `amount`, `currency`, `success: false` |
 | `inventory-reserved.v1` | Inventory | Reservation ID | `reservationId`, `sku`, `warehouseCode`, `quantity` |
@@ -32,9 +33,10 @@ deletion can deliver the same `eventId` again. Consumers with side effects
 should deduplicate by that ID. Consumers should not assume cross-topic
 ordering.
 
-Notification consumes all five topics in the `retail-notification-v1` group
-and logs receipt. Checkout orchestration and notification delivery are separate
-from this integration. Retryable consumer failures receive two retries with
+Notification consumes all six topics in the `retail-notification-v1` group
+and logs receipt. The Order Service consumes order-created and payment outcome
+events in the `retail-checkout-v1` group when managed checkout is enabled.
+Retryable consumer failures receive two retries with
 500 ms between attempts. Invalid JSON, unknown versions, and inconsistent
 topic/key combinations go directly to the matching dead-letter topic.
 Failed dead-letter sends leave the source record eligible for redelivery.
@@ -42,3 +44,38 @@ Failed dead-letter sends leave the source record eligible for redelivery.
 `clean verify` tests the notification consumer using embedded Kafka.
 With `INVENTORY_DB_TEST=true` and a disposable migrated PostgreSQL instance,
 the inventory integration suite also tests outbox-to-Kafka delivery.
+
+## Managed checkout
+
+Apply Flyway migration V9 and enable `RETAIL_CHECKOUT_ENABLED=true` in both
+Order and Payment. Enable Kafka on Inventory with `RETAIL_EVENTS_ENABLED=true`
+and point all services to the same broker. If setting `RETAIL_EVENTS_ENABLED`
+explicitly on Order or Payment, set it to `true`. Set
+`RETAIL_CHECKOUT_INVENTORY_URL`, `RETAIL_CHECKOUT_PAYMENT_URL`, and
+`ORDER_SERVICE_URL` if using non-default service addresses. Provision stock in
+the `DEFAULT` warehouse or configure `RETAIL_CHECKOUT_WAREHOUSE` on Order.
+Keep the warehouse setting consistent while checkouts are pending.
+
+Order creation returns `PENDING_PAYMENT`. The Order consumer reserves each
+line using its immutable line ID, then initiates one mock payment using an
+order-derived request key. Payment simulation is allowed after Order records
+that payment ID. Use the Payment Service's existing simulation endpoint with
+the payment ID listed under `GET /api/orders/{orderId}/payments`.
+
+Payment success deducts reserved units and confirms the order. Payment failure
+releases them and fails the order. Unavailable stock releases partial
+reservations and fails the order before a payment starts. Zero-total orders
+fail in managed checkout because the mock payment API requires a positive
+amount. Order publishes final status events using its outbox. Manual order
+status updates are disabled while managed checkout is enabled.
+
+Order row locks and idempotent downstream calls make retries safe after a
+partial failure. If retries are exhausted, inspect the dead-letter record,
+resolve the underlying issue, and replay the original event to resume checkout.
+
+For the end-to-end suite, package Payment and Inventory first. Point
+`CHECKOUT_PAYMENT_JAR` and `CHECKOUT_INVENTORY_JAR` at their executable JARs,
+set the three database connection configurations to the same disposable migrated
+PostgreSQL database, and run Maven with `CHECKOUT_E2E_TEST=true`. The Order
+test connection needs fixture-write access to the Order and Inventory schemas.
+The test starts the other services and an embedded Kafka broker.

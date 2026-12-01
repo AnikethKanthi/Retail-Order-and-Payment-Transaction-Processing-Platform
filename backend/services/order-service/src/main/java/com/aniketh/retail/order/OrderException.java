@@ -6,6 +6,14 @@ import java.util.UUID;
 
 class OrderException extends RuntimeException {
 
+    static OrderException checkoutManaged() {
+        return new OrderException(HttpStatus.CONFLICT, "Order status is managed by checkout.");
+    }
+
+    static OrderException checkoutNotReady() {
+        return new OrderException(HttpStatus.CONFLICT, "Payment is not ready for this order.");
+    }
+
     final HttpStatus status;
 
     private OrderException(HttpStatus status, String message) {

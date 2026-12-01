@@ -7,6 +7,7 @@ import java.util.UUID;
 public final class RetailEvents {
     public static final int VERSION = 1;
     public static final String ORDER_CREATED = "order-created.v1";
+    public static final String ORDER_STATUS_CHANGED = "order-status-changed.v1";
     public static final String PAYMENT_SUCCESS = "payment-success.v1";
     public static final String PAYMENT_FAILED = "payment-failed.v1";
     public static final String INVENTORY_RESERVED = "inventory-reserved.v1";
@@ -21,7 +22,7 @@ public final class RetailEvents {
         }
     }
 
-    public sealed interface Payload permits OrderCreated, PaymentCompleted, InventoryReserved, InventoryFailed {
+    public sealed interface Payload permits OrderCreated, OrderStatusChanged, PaymentCompleted, InventoryReserved, InventoryFailed {
         UUID aggregateId();
         String topic();
     }
@@ -30,6 +31,11 @@ public final class RetailEvents {
             implements Payload {
         public UUID aggregateId() { return orderId; }
         public String topic() { return ORDER_CREATED; }
+    }
+
+    public record OrderStatusChanged(UUID orderId, String status) implements Payload {
+        public UUID aggregateId() { return orderId; }
+        public String topic() { return ORDER_STATUS_CHANGED; }
     }
 
     public record PaymentCompleted(UUID paymentId, UUID orderId, BigDecimal amount, String currency, boolean success)

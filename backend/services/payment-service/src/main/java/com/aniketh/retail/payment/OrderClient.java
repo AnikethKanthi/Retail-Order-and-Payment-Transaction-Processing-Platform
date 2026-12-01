@@ -48,6 +48,20 @@ class OrderClient {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Order service is unavailable.");
     }
 
+    void requireCheckoutPayment(UUID orderId, UUID paymentId) {
+        try {
+            client.get().uri("/api/orders/{id}/checkout-payment/{paymentId}", orderId, paymentId)
+                    .retrieve().toBodilessEntity();
+        } catch (RestClientResponseException exception) {
+            if (exception.getStatusCode().value() == 409 || exception.getStatusCode().value() == 404) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Payment is not ready for this order.");
+            }
+            throw unavailable();
+        } catch (RestClientException exception) {
+            throw unavailable();
+        }
+    }
+
     @JsonIgnoreProperties(ignoreUnknown = true)
     record OrderSnapshot(UUID id, String status, BigDecimal totalAmount, String currency) {
     }

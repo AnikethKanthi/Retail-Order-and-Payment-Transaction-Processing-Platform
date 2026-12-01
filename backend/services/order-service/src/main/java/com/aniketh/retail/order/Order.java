@@ -25,6 +25,8 @@ class Order {
     @Column(nullable = false)
     UUID customerId;
 
+    UUID checkoutPaymentId;
+
     @Column(nullable = false, length = 128)
     String idempotencyKey;
 

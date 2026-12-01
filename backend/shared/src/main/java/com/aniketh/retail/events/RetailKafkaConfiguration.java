@@ -27,7 +27,7 @@ public class RetailKafkaConfiguration {
     @Bean
     KafkaAdmin.NewTopics retailTopics(@Value("${retail.events.partitions:3}") int partitions,
                                       @Value("${retail.events.replicas:1}") int replicas) {
-        var sourceTopics = List.of(RetailEvents.ORDER_CREATED, RetailEvents.PAYMENT_SUCCESS,
+        var sourceTopics = List.of(RetailEvents.ORDER_CREATED, RetailEvents.ORDER_STATUS_CHANGED, RetailEvents.PAYMENT_SUCCESS,
                 RetailEvents.PAYMENT_FAILED, RetailEvents.INVENTORY_RESERVED, RetailEvents.INVENTORY_FAILED);
         return new KafkaAdmin.NewTopics(sourceTopics.stream()
                 .flatMap(topic -> Stream.of(topic, topic + ".dlt"))

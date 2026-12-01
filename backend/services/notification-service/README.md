@@ -2,7 +2,7 @@
 
 Maven module: `com.aniketh.retail:notification-service`.
 
-Consumes the five versioned retail Kafka topics and logs receipt.
+Consumes the versioned retail Kafka topics and logs receipt.
 See the [Kafka event contracts and setup](../../../docs/kafka-event-design.md).
 The service requires no database.
 

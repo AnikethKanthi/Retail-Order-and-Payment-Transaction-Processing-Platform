@@ -65,6 +65,12 @@ class OrderController {
         return service.updateStatus(id, request.status());
     }
 
+    @GetMapping("/orders/{id}/checkout-payment/{paymentId}")
+    ResponseEntity<Void> checkoutPayment(@PathVariable UUID id, @PathVariable UUID paymentId) {
+        service.requireCheckoutPayment(id, paymentId);
+        return ResponseEntity.noContent().build();
+    }
+
     private PageRequest pageRequest(int page, int size, String sort) {
         if ((long) page * size > Integer.MAX_VALUE) {
             throw OrderException.badRequest("The requested page offset is too large.");
