@@ -18,15 +18,17 @@ class PaymentService {
     private final OrderClient orders;
     private final MockPaymentProvider provider;
     private final ApplicationEventPublisher events;
+    private final PaymentRetryCache retryCache;
     @Value("${retail.checkout.enabled:false}")
     private boolean checkoutEnabled;
 
     PaymentService(PaymentRepository payments, OrderClient orders, MockPaymentProvider provider,
-                   ApplicationEventPublisher events) {
+                   ApplicationEventPublisher events, PaymentRetryCache retryCache) {
         this.payments = payments;
         this.orders = orders;
         this.provider = provider;
         this.events = events;
+        this.retryCache = retryCache;
     }
 
     @Transactional(isolation = Isolation.READ_COMMITTED)
@@ -34,10 +36,17 @@ class PaymentService {
         if (checkoutEnabled && !key.equals("checkout-" + request.orderId())) {
             throw conflict("Payment initiation is managed by checkout.");
         }
+        var hint = retryCache.find(key);
+        if (hint.isPresent()) {
+            var committed = payments.findByKey(key).filter(payment -> payment.id().equals(hint.get()));
+            if (committed.isPresent()) {
+                return replay(committed.get(), request);
+            }
+        }
         payments.lockInitiation(key, request.orderId());
         var existing = payments.findByKey(key);
         if (existing.isPresent()) {
-            return replay(existing.get(), request);
+            return remember(key, replay(existing.get(), request));
         }
         if (payments.hasActiveAttempt(request.orderId())) {
             throw activeAttemptConflict();
@@ -50,10 +59,15 @@ class PaymentService {
         if (!order.currency().equals(request.currency()) || order.totalAmount().compareTo(request.amount()) != 0) {
             throw new ResponseStatusException(HttpStatus.UNPROCESSABLE_ENTITY, "Amount and currency must match the order.");
         }
-        return payments.insert(key, request)
+        return remember(key, payments.insert(key, request)
                 .map(payment -> new Initiation(payment, true))
                 .orElseGet(() -> replay(payments.findByKey(key).orElseThrow(PaymentService::activeAttemptConflict),
-                        request));
+                        request)));
+    }
+
+    private Initiation remember(String key, Initiation result) {
+        events.publishEvent(new PaymentRetryCache.CommittedKey(key, result.payment().id()));
+        return result;
     }
 
     private Initiation replay(Payment payment, InitiatePaymentRequest request) {

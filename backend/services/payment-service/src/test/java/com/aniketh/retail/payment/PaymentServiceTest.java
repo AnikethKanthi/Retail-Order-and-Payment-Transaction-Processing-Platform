@@ -29,6 +29,7 @@ class PaymentServiceTest {
     @Mock OrderClient orders;
     @Mock MockPaymentProvider provider;
     @Mock ApplicationEventPublisher events;
+    @Mock PaymentRetryCache retryCache;
     @InjectMocks PaymentService service;
 
     @Test
@@ -83,6 +84,30 @@ class PaymentServiceTest {
         when(payments.insert("key", REQUEST)).thenReturn(Optional.empty());
 
         assertThat(service.initiate("key", REQUEST)).isEqualTo(new PaymentService.Initiation(existing, false));
+    }
+
+    @Test
+    void usesRedisHintOnlyAfterVerifyingCommittedPaymentAndPayload() {
+        var success = payment(PaymentStatus.SUCCESS);
+        when(retryCache.find("key")).thenReturn(Optional.of(PAYMENT_ID));
+        when(payments.findByKey("key")).thenReturn(Optional.of(success));
+
+        assertThat(service.initiate("key", REQUEST)).isEqualTo(new PaymentService.Initiation(success, false));
+        var mismatched = new InitiatePaymentRequest(ORDER_ID, new BigDecimal("11"), "USD");
+        assertThat(assertThrows(ResponseStatusException.class, () -> service.initiate("key", mismatched))
+                .getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
+        verify(payments, never()).lockInitiation(anyString(), any());
+        verifyNoInteractions(orders);
+    }
+
+    @Test
+    void staleRedisHintCannotOverrideDatabase() {
+        var pending = payment(PaymentStatus.PENDING);
+        when(retryCache.find("key")).thenReturn(Optional.of(UUID.randomUUID()));
+        when(payments.findByKey("key")).thenReturn(Optional.of(pending));
+
+        assertThat(service.initiate("key", REQUEST)).isEqualTo(new PaymentService.Initiation(pending, false));
+        verify(payments).lockInitiation("key", ORDER_ID);
     }
 
     @Test

@@ -27,7 +27,7 @@ class InventoryController {
     Availability availability(@RequestParam @NotBlank @Size(max = 64) String sku,
                               @RequestParam @NotBlank @Size(max = 40) String warehouseCode,
                               @RequestParam @Positive long quantity) {
-        Stock stock = service.stock(sku, warehouseCode);
+        Stock stock = service.liveStock(sku, warehouseCode);
         return new Availability(stock.availableQuantity() >= quantity, stock.availableQuantity());
     }
 

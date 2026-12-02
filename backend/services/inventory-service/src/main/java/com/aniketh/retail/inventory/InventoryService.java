@@ -18,13 +18,19 @@ import java.util.UUID;
 class InventoryService {
     private final InventoryRepository repository;
     private final ApplicationEventPublisher events;
+    private final StockCache cache;
 
-    InventoryService(InventoryRepository repository, ApplicationEventPublisher events) {
+    InventoryService(InventoryRepository repository, ApplicationEventPublisher events, StockCache cache) {
         this.repository = repository;
         this.events = events;
+        this.cache = cache;
     }
 
     public Stock stock(String sku, String warehouse) {
+        return cache.lookup(sku.strip(), warehouse.strip(), () -> liveStock(sku, warehouse));
+    }
+
+    public Stock liveStock(String sku, String warehouse) {
         return repository.findStock(sku.strip(), warehouse.strip()).orElseThrow(
                 () -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Stock was not found."));
     }
@@ -56,6 +62,7 @@ class InventoryService {
         }
         var reservation = new Reservation(id, stock.id(), sku, warehouse, request.quantity(), Reservation.Status.RESERVED);
         repository.insert(reservation);
+        events.publishEvent(new StockCache.StockChanged(sku, warehouse));
         events.publishEvent(new RetailEvents.Event(new RetailEvents.InventoryReserved(id, sku, warehouse, request.quantity())));
         return reservation;
     }
@@ -86,6 +93,7 @@ class InventoryService {
             throw new IllegalStateException("Inventory balance is inconsistent with its reservation.");
         }
         repository.finishReservation(id, status);
+        events.publishEvent(new StockCache.StockChanged(current.sku(), current.warehouseCode()));
         return new Reservation(id, current.inventoryId(), current.sku(), current.warehouseCode(), current.quantity(), status);
     }
 }

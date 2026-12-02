@@ -23,6 +23,7 @@ class InventoryServiceTest {
     private final ReserveRequest request = new ReserveRequest("SKU", "WH", 3L);
 
     @Mock InventoryRepository repository;
+    @Mock StockCache cache;
     @Mock ApplicationEventPublisher events;
     @InjectMocks InventoryService service;
 
@@ -65,7 +66,7 @@ class InventoryServiceTest {
 
     @Test
     void missingStockAndReservationsReturnNotFound() {
-        assertThat(assertThrows(ResponseStatusException.class, () -> service.stock("SKU", "WH")).getStatusCode())
+        assertThat(assertThrows(ResponseStatusException.class, () -> service.liveStock("SKU", "WH")).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(assertThrows(ResponseStatusException.class, () -> service.reservation(id)).getStatusCode())
                 .isEqualTo(HttpStatus.NOT_FOUND);

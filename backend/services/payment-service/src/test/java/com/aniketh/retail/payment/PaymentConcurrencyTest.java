@@ -5,6 +5,7 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
@@ -13,10 +14,10 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.function.Supplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -29,7 +30,35 @@ import static org.mockito.Mockito.when;
 class PaymentConcurrencyTest {
     @Autowired PaymentService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired StringRedisTemplate redis;
     @MockitoBean OrderClient orders;
+
+    @Test
+    @EnabledIfEnvironmentVariable(named = "RETAIL_REDIS_TEST", matches = "true")
+    void redisHintExpiresAndCannotReplaceCommittedPaymentState() {
+        var request = checkout();
+        String key = UUID.randomUUID().toString();
+        String redisKey = PaymentRetryCache.key(key);
+        try {
+            var payment = service.initiate(key, request).payment();
+            assertThat(redis.opsForValue().get(redisKey)).isEqualTo(payment.id().toString());
+            assertThat(redis.getExpire(redisKey, TimeUnit.MILLISECONDS)).isPositive();
+
+            var failed = service.simulate(payment.id(), MockPaymentProvider.Outcome.FAILED);
+            assertThat(service.initiate(key, request).payment()).isEqualTo(failed);
+            redis.opsForValue().set(redisKey, UUID.randomUUID().toString());
+            assertThat(service.initiate(key, request).payment()).isEqualTo(failed);
+
+            redis.delete(redisKey);
+            var replay = service.initiate(key, request);
+            assertThat(replay.created()).isFalse();
+            assertThat(replay.payment()).isEqualTo(failed);
+            assertThat(redis.opsForValue().get(redisKey)).isEqualTo(payment.id().toString());
+            assertThat(service.forOrder(request.orderId())).hasSize(1);
+        } finally {
+            redis.delete(redisKey);
+        }
+    }
 
     @Test
     void concurrentIdenticalRequestsCreateOnePaymentAndOneTransaction() throws Exception {

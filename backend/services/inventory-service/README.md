@@ -45,3 +45,19 @@ counted against availability.
 Set `INVENTORY_DB_TEST=true` to run the PostgreSQL integration tests with the
 connection settings above. Use a disposable migrated database because the
 tests add stock and reservation records.
+
+## Redis stock cache
+
+Set `RETAIL_REDIS_ENABLED=true` to cache `GET /stock` snapshots by SKU and
+warehouse. Use `REDIS_HOST` and `REDIS_PORT` to override `localhost:6379`, or
+use standard Spring Boot Redis connection settings. The default TTL is 15
+seconds, configurable with `RETAIL_REDIS_STOCK_TTL`. Commit of a reserve,
+release, or deduction invalidates the affected snapshot. A rollback leaves
+the cache intact.
+
+`GET /availability` and all stock updates use PostgreSQL. When Redis is down,
+`GET /stock` reads PostgreSQL. If invalidation could not reach Redis, a
+snapshot may remain visible until its TTL elapses.
+
+Set `RETAIL_REDIS_TEST=true` with an isolated Redis and disposable migrated
+PostgreSQL instance to run the stock cache integration tests.

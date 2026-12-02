@@ -56,3 +56,16 @@ To run the concurrency tests, apply the migrations to a disposable PostgreSQL
 database and set `PAYMENT_DB_URL`, `PAYMENT_DB_USER`, `PAYMENT_DB_PASSWORD`, and
 `PAYMENT_DB_CONCURRENCY_TEST=true` before running Maven. The tests leave
 append-only payment history in that database.
+
+## Redis retry hints
+
+With `RETAIL_REDIS_ENABLED=true`, the service caches request-key-to-payment-ID
+hints after PostgreSQL commits. Set `REDIS_HOST` and `REDIS_PORT` to configure
+the connection. The TTL defaults to 10 minutes and is configurable with
+`RETAIL_REDIS_PAYMENT_RETRY_TTL`.
+
+A cache hit can skip the initiation locks only after PostgreSQL confirms the
+key and payment ID. Payment data and payload matching always come from the
+database. An unavailable Redis, expired entry, or wrong ID falls back to normal
+database idempotency. Enable `RETAIL_REDIS_TEST=true` together with
+`PAYMENT_DB_CONCURRENCY_TEST=true` to test the retry cache with Redis.

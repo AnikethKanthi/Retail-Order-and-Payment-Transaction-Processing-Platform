@@ -1,0 +1,18 @@
+spring:
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:250ms}
+      timeout: ${REDIS_COMMAND_TIMEOUT:250ms}
+      repositories:
+        enabled: false
+
+management:
+  health:
+    redis:
+      enabled: false
+
+retail:
+  redis:
+    enabled: ${RETAIL_REDIS_ENABLED:false}
