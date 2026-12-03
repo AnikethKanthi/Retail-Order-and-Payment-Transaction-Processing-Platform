@@ -3,6 +3,16 @@ spring:
     import: classpath:retail-kafka.yml
   application:
     name: notification-service
+  datasource:
+    url: ${NOTIFICATION_DB_URL:jdbc:postgresql://localhost:5432/retail_platform}
+    username: ${NOTIFICATION_DB_USER}
+    password: ${NOTIFICATION_DB_PASSWORD:}
+    hikari:
+      data-source-properties:
+        logServerErrorDetail: false
+
+notification:
+  order-service-url: ${ORDER_SERVICE_URL:http://localhost:8081}
 
 server:
   port: ${SERVER_PORT:8084}

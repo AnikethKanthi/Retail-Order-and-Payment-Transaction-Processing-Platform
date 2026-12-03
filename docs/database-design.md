@@ -2,7 +2,7 @@
 
 ## Scope and ownership
 
-Use PostgreSQL 17 with one database and three service-owned schemas initially.
+Use PostgreSQL 17 with one database and four service-owned schemas.
 The migration account physically owns schema objects for deployment; applications
 use separate non-owner roles with access only to their own schema. This separates
 deployment authority from logical service ownership.
@@ -12,7 +12,7 @@ deployment authority from logical service ownership.
 | Order | `order_service.customers`, `orders`, `order_items` | Customer profiles and order lifecycle; owns checkout price snapshots |
 | Payment | `payment_service.payments`, `transaction_records` | Payment attempts and append-only provider operation observations |
 | Inventory | `inventory_service.inventory`, `reservations` | Stock balances per SKU/warehouse and individually tracked reservations |
-| Notification | None yet | Consumes events; no direct reads/writes to another service's tables |
+| Notification | `notification_service.notifications` | Stores simulated notifications by event and customer |
 
 Customer ownership is assigned to order-service because there is no customer
 service in the current scope. Revisit the boundary if identity/customer management

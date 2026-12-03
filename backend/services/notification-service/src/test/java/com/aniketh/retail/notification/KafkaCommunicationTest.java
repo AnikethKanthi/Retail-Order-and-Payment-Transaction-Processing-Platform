@@ -12,6 +12,7 @@ import org.springframework.kafka.test.EmbeddedKafkaBroker;
 import org.springframework.kafka.test.context.EmbeddedKafka;
 import org.springframework.kafka.test.utils.KafkaTestUtils;
 import org.springframework.test.annotation.DirtiesContext;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
 import java.math.BigDecimal;
@@ -25,6 +26,7 @@ import static org.mockito.Mockito.*;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.NONE, properties = {
         "retail.events.enabled=true",
+        "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "spring.kafka.admin.fail-fast=true",
         "retail.events.partitions=1"
 })
@@ -35,6 +37,8 @@ class KafkaCommunicationTest {
     @Autowired ObjectMapper json;
     @Autowired EmbeddedKafkaBroker broker;
     @MockitoSpyBean RetailEventNotification notifications;
+    @MockitoBean NotificationRepository records;
+    @MockitoBean NotificationOrderClient orders;
 
     @Test
     void consumesAllContractsRetriesTransientErrorsAndRoutesFailuresToDeadLetterTopic() throws Exception {

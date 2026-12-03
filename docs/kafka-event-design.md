@@ -33,9 +33,13 @@ deletion can deliver the same `eventId` again. Consumers with side effects
 should deduplicate by that ID. Consumers should not assume cross-topic
 ordering.
 
-Notification consumes all six topics in the `retail-notification-v1` group
-and logs receipt. The Order Service consumes order-created and payment outcome
-events in the `retail-checkout-v1` group when managed checkout is enabled.
+Notification consumes all six topics in the `retail-notification-v1` group.
+Order creation and payment outcomes generate simulated customer notification
+records after V10, with duplicate protection enforced in PostgreSQL. Payment
+events resolve the customer through the Order Service, so they can be processed
+before an order-created event arrives on the other topic. The Order Service
+consumes order-created and payment outcome events in the `retail-checkout-v1`
+group when managed checkout is enabled.
 Retryable consumer failures receive two retries with
 500 ms between attempts. Invalid JSON, unknown versions, and inconsistent
 topic/key combinations go directly to the matching dead-letter topic.

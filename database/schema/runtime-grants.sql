@@ -18,5 +18,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON order_service.event_outbox TO retail_ord
 GRANT SELECT, INSERT, UPDATE, DELETE ON payment_service.event_outbox TO retail_payment_app;
 GRANT SELECT, INSERT, UPDATE, DELETE ON inventory_service.event_outbox TO retail_inventory_app;
 
--- No grants for notification-service: it has no persistence in this phase.
+GRANT USAGE ON SCHEMA notification_service TO retail_notification_app;
+GRANT SELECT, INSERT ON notification_service.notifications TO retail_notification_app;
+
 -- New tables require explicit grants in a reviewed deployment change.
