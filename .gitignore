@@ -1,5 +1,7 @@
 # Maven build output
 **/target/
+frontend/node_modules/
+frontend/dist/
 
 # Local configuration and secrets (keep examples tracked)
 .env
