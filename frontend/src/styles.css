@@ -64,6 +64,11 @@ td small { display: block; color: var(--muted); font-size: .83rem; margin-top: .
 .status-pending_payment { background: #fff3d3; color: #6e4b0e; }
 .status-confirmed, .status-fulfilled { background: #dff3e7; color: #215942; }
 .status-failed { background: #fde8e5; color: #8d2723; }
+.payment-pending { background: #fff3d3; color: #6e4b0e; }
+.payment-success { background: #dff3e7; color: #215942; }
+.payment-failed { background: #fde8e5; color: #8d2723; }
+.order-lifecycle { display: flex; justify-content: space-between; align-items: center; gap: .45rem; margin-bottom: 1rem; }
+.payment-notice { padding: 0 1.25rem 1.25rem; color: var(--muted); }
 .pagination { padding: .9rem 1.1rem; border-top: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .7rem; color: var(--muted); font-size: .92rem; }
 .pagination div { display: flex; align-items: center; flex-wrap: wrap; gap: .6rem; }
 .checkout-grid, .detail-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 19rem); align-items: start; gap: 1.2rem; }

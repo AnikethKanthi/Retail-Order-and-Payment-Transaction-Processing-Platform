@@ -1,4 +1,16 @@
 export type OrderStatus = 'PENDING_PAYMENT' | 'CONFIRMED' | 'CANCELLED' | 'FAILED' | 'FULFILLED';
+export type PaymentStatus = 'PENDING' | 'SUCCESS' | 'FAILED' | 'AUTHORIZED' | 'CANCELLED' | 'PARTIALLY_REFUNDED' | 'REFUNDED';
+
+export interface Payment {
+  id: string;
+  orderId: string;
+  provider: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: string;
+  createdAt: string;
+  updatedAt: string;
+}
 
 export interface OrderSummary {
   id: string;
@@ -47,30 +59,33 @@ export class ApiError extends Error {
 }
 
 const apiBase = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/$/, '');
+const paymentBase = (import.meta.env.VITE_PAYMENT_API_BASE_URL ?? '/payment-api').replace(/\/$/, '');
 
-async function request<T>(path: string, options?: RequestInit): Promise<T> {
+async function request<T>(path: string, options?: RequestInit, service = 'Order Service', base = apiBase): Promise<T> {
   let response: Response;
   try {
-    response = await fetch(apiBase + path, options);
+    response = await fetch(base + path, options);
   } catch (cause) {
     if (options?.signal?.aborted) throw cause;
-    throw new ApiError(0, 'Could not reach the Order Service. Check the connection and try again.');
+    throw new ApiError(0, `Could not reach the ${service}. Check the connection and try again.`);
   }
   if (!response.ok) {
     const problem = await response.json().catch(() => null);
     const errors: string[] = Array.isArray(problem?.errors)
-      ? problem.errors.filter((entry: { field?: string; message?: string }) => entry?.field && entry?.message)
+      ? problem.errors.filter((entry: { field?: unknown; message?: unknown }) =>
+        typeof entry?.field === 'string' && typeof entry?.message === 'string')
         .map((entry: { field: string; message: string }) => `${entry.field} ${entry.message}`)
       : [];
     const fallback = response.status >= 500
-      ? 'The Order Service is temporarily unavailable. Try again.'
+      ? `The ${service} is temporarily unavailable. Try again.`
       : `The request could not be completed (HTTP ${response.status}).`;
-    throw new ApiError(response.status, errors.join('. ') || problem?.detail || fallback);
+    const detail = typeof problem?.detail === 'string' ? problem.detail : '';
+    throw new ApiError(response.status, response.status >= 500 ? fallback : errors.join('. ') || detail || fallback);
   }
   try {
     return await response.json() as T;
   } catch {
-    throw new ApiError(response.status, 'The Order Service returned an unexpected response.');
+    throw new ApiError(response.status, `The ${service} returned an unexpected response.`);
   }
 }
 
@@ -81,6 +96,10 @@ export function fetchOrders(customer: string, page: number, sort: string, signal
 
 export function fetchOrder(id: string, signal: AbortSignal) {
   return request<Order>(`/orders/${encodeURIComponent(id)}`, { signal });
+}
+
+export function fetchPayments(orderId: string, signal: AbortSignal) {
+  return request<Payment[]>(`/orders/${encodeURIComponent(orderId)}/payments`, { signal }, 'Payment Service', paymentBase);
 }
 
 export function createOrder(checkout: Checkout, key: string) {

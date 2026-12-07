@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router';
 import { ApiError, fetchOrder, type Order } from '../api';
 import { EmptyState, ErrorState, Loading, Status } from '../components';
 import { date, money } from '../format';
+import { PaymentStatusPanel } from './PaymentStatusPanel';
 
 export function OrderDetailsPage() {
   const { id } = useParams();
@@ -40,7 +41,7 @@ function OrderDetails({ id }: { id: string }) {
         : result instanceof Error ? <ErrorState message={result.message} retry={refresh} />
         : <div className="detail-grid">
           <section className="panel items-panel">
-            <div className="section-heading"><h2>Order items</h2><Status status={result.status} /></div>
+            <div className="section-heading"><h2>Order items</h2></div>
             <div className="table-scroll"><table>
               <thead><tr><th>Product</th><th className="number">Quantity</th><th className="number">Unit price</th><th className="number">Total</th></tr></thead>
               <tbody>{result.items.map(item => <tr key={item.id}>
@@ -53,6 +54,7 @@ function OrderDetails({ id }: { id: string }) {
           </section>
           <section className="panel summary">
             <h2>Summary</h2>
+            <div className="order-lifecycle"><strong>Order status</strong><Status status={result.status} /></div>
             <dl>
               <div><dt>Subtotal</dt><dd>{money(result.subtotal, result.currency)}</dd></div>
               <div><dt>Discount</dt><dd>{money(-result.discountAmount, result.currency)}</dd></div>
@@ -63,6 +65,7 @@ function OrderDetails({ id }: { id: string }) {
             <div className="order-meta"><strong>Placed</strong><span>{date(result.createdAt)}</span>
               <strong>Customer ID</strong><span className="order-id">{result.customerId}</span></div>
           </section>
+          <PaymentStatusPanel orderId={id} />
         </div>}
     </>
   );

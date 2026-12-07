@@ -19,6 +19,11 @@ function blankLine(id: number): DraftLine {
   return { id, sku: '', productName: '', quantity: '1', unitPrice: '', discountAmount: '', taxAmount: '' };
 }
 
+function scaledAmount(value: string) {
+  const [whole, fraction = ''] = value.split('.');
+  return BigInt((whole || '0') + fraction.padEnd(4, '0'));
+}
+
 export function NewOrderPage() {
   const navigate = useNavigate();
   const { customer, setCustomer } = useCustomer();
@@ -48,7 +53,16 @@ export function NewOrderPage() {
       setError('Enter a SKU and product name for each item.');
       return;
     }
-    if (lines.some(line => Number(line.discountAmount) > Number(line.quantity) * Number(line.unitPrice))) {
+    const scale = new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+    const amounts = [shipping, ...lines.flatMap(line => [line.unitPrice, line.discountAmount, line.taxAmount])];
+    if (amounts.some(value => value !== '' && (
+      !/^(?:\d{1,15}(?:\.\d{1,4})?|\.\d{1,4})$/.test(value)
+      || (value.split('.')[1] ?? '').replace(/0+$/, '').length > scale
+    ))) {
+      setError(`Enter valid monetary amounts for ${currency} with at most ${scale} decimal places.`);
+      return;
+    }
+    if (lines.some(line => scaledAmount(line.discountAmount) > BigInt(Number(line.quantity)) * scaledAmount(line.unitPrice))) {
       setError('An item discount cannot exceed its quantity times unit price.');
       return;
     }
