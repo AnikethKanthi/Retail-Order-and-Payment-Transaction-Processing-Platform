@@ -1,1 +1,217 @@
-# Placeholder: local service orchestration will be defined later.
+name: retail-platform
+
+x-backend: &backend
+  restart: unless-stopped
+  networks: [retail]
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:$${SERVER_PORT}/actuator/health"]
+    interval: 10s
+    timeout: 5s
+    start_period: 45s
+    retries: 10
+
+x-backend-environment: &backend-environment
+  KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+  RETAIL_EVENTS_ENABLED: "true"
+  SPRING_KAFKA_ADMIN_FAIL_FAST: "true"
+  REDIS_HOST: redis
+  RETAIL_REDIS_ENABLED: "true"
+
+x-data-dependencies: &data-dependencies
+  db-bootstrap:
+    condition: service_completed_successfully
+  kafka:
+    condition: service_healthy
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    networks: [retail]
+    environment:
+      POSTGRES_DB: retail_platform
+      POSTGRES_USER: retail_migrator
+      POSTGRES_PASSWORD: ${RETAIL_POSTGRES_PASSWORD:-retail-local-migrator}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U retail_migrator -d retail_platform"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: redis:7.4-alpine
+    restart: unless-stopped
+    networks: [retail]
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+
+  kafka:
+    image: apache/kafka:3.9.1
+    restart: unless-stopped
+    networks: [retail]
+    environment:
+      CLUSTER_ID: MkU3OEVBNTcwNTJENDM2Qk
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_LOG_DIRS: /var/lib/kafka/data
+      KAFKA_HEAP_OPTS: -Xms256m -Xmx512m
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD", "/opt/kafka/bin/kafka-topics.sh", "--bootstrap-server", "kafka:9092", "--list"]
+      interval: 10s
+      timeout: 8s
+      start_period: 20s
+      retries: 12
+
+  migrate:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      target: migrate
+    networks: [retail]
+    environment:
+      FLYWAY_URL: jdbc:postgresql://postgres:5432/retail_platform
+      FLYWAY_USER: retail_migrator
+      FLYWAY_PASSWORD: ${RETAIL_POSTGRES_PASSWORD:-retail-local-migrator}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  db-bootstrap:
+    image: postgres:17-alpine
+    networks: [retail]
+    entrypoint: ["psql", "-v", "ON_ERROR_STOP=1", "-1"]
+    command: ["-f", "/setup/bootstrap.sql", "-f", "/setup/runtime-grants.sql"]
+    volumes:
+      - ./infrastructure/postgres/compose-bootstrap.sql:/setup/bootstrap.sql:ro
+      - ./database/schema/runtime-grants.sql:/setup/runtime-grants.sql:ro
+    environment:
+      PGHOST: postgres
+      PGDATABASE: retail_platform
+      PGUSER: retail_migrator
+      PGPASSWORD: ${RETAIL_POSTGRES_PASSWORD:-retail-local-migrator}
+      RETAIL_APP_DB_PASSWORD: ${RETAIL_APP_DB_PASSWORD:-retail-local-app}
+      RETAIL_SEED_DEMO: ${RETAIL_SEED_DEMO:-true}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+
+  inventory:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args: { SERVICE: inventory-service }
+    environment:
+      <<: *backend-environment
+      SERVER_PORT: 8083
+      INVENTORY_DB_URL: jdbc:postgresql://postgres:5432/retail_platform
+      INVENTORY_DB_USER: retail_inventory_app
+      INVENTORY_DB_PASSWORD: ${RETAIL_APP_DB_PASSWORD:-retail-local-app}
+    depends_on:
+      <<: *data-dependencies
+      redis:
+        condition: service_healthy
+
+  payment:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args: { SERVICE: payment-service }
+    environment:
+      <<: *backend-environment
+      SERVER_PORT: 8082
+      PAYMENT_DB_URL: jdbc:postgresql://postgres:5432/retail_platform
+      PAYMENT_DB_USER: retail_payment_app
+      PAYMENT_DB_PASSWORD: ${RETAIL_APP_DB_PASSWORD:-retail-local-app}
+      ORDER_SERVICE_URL: http://order:8081
+      RETAIL_CHECKOUT_ENABLED: "true"
+    depends_on:
+      <<: *data-dependencies
+      redis:
+        condition: service_healthy
+
+  order:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args: { SERVICE: order-service }
+    environment:
+      <<: *backend-environment
+      SERVER_PORT: 8081
+      ORDER_DB_URL: jdbc:postgresql://postgres:5432/retail_platform
+      ORDER_DB_USER: retail_order_app
+      ORDER_DB_PASSWORD: ${RETAIL_APP_DB_PASSWORD:-retail-local-app}
+      RETAIL_CHECKOUT_ENABLED: "true"
+      RETAIL_CHECKOUT_PAYMENT_URL: http://payment:8082
+      RETAIL_CHECKOUT_INVENTORY_URL: http://inventory:8083
+    depends_on:
+      <<: *data-dependencies
+      inventory:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+
+  notification:
+    <<: *backend
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+      args: { SERVICE: notification-service }
+    environment:
+      <<: *backend-environment
+      SERVER_PORT: 8084
+      NOTIFICATION_DB_URL: jdbc:postgresql://postgres:5432/retail_platform
+      NOTIFICATION_DB_USER: retail_notification_app
+      NOTIFICATION_DB_PASSWORD: ${RETAIL_APP_DB_PASSWORD:-retail-local-app}
+      ORDER_SERVICE_URL: http://order:8081
+    depends_on:
+      <<: *data-dependencies
+      order:
+        condition: service_healthy
+
+  frontend:
+    build: ./frontend
+    restart: unless-stopped
+    networks: [retail]
+    ports:
+      - "127.0.0.1:${RETAIL_HTTP_PORT:-8080}:8080"
+    depends_on:
+      order:
+        condition: service_healthy
+      payment:
+        condition: service_healthy
+      notification:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  retail:
+
+volumes:
+  postgres-data:
+  kafka-data:

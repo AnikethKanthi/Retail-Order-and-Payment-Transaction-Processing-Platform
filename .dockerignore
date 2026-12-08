@@ -1,0 +1,10 @@
+**
+!backend/
+!backend/**
+!database/
+!database/pom.xml
+!database/migrations/
+!database/migrations/**
+backend/**/target/
+backend/**/application-local.*
+backend/**/.env*
