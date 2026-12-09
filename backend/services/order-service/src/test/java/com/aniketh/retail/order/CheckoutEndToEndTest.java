@@ -143,6 +143,20 @@ class CheckoutEndToEndTest {
     }
 
     @Test
+    void repeatedPaymentRequestReturnsOriginalPayment() throws Exception {
+        var checkout = createCheckout();
+        UUID paymentId = pendingPayment(checkout.orderId());
+        var replay = payments.post().uri("/api/payments")
+                .header("Idempotency-Key", "checkout-" + checkout.orderId())
+                .body(Map.of("orderId", checkout.orderId(), "amount", BigDecimal.TEN, "currency", "USD"))
+                .retrieve().body(JsonNode.class);
+
+        assertThat(replay.path("id").asText()).isEqualTo(paymentId.toString());
+        assertThat(paymentList(checkout.orderId()).size()).isEqualTo(1);
+        stock(checkout.sku(), 5, 2, 3);
+    }
+
+    @Test
     void insufficientStockReleasesEarlierLinesAndSkipsPayment() throws Exception {
         var checkout = createCheckout(Map.of("sku", UUID.randomUUID().toString(), "productName", "Missing stock",
                 "quantity", 1, "unitPrice", 5));
