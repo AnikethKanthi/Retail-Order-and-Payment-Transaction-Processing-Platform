@@ -1,6 +1,6 @@
 spring:
   config:
-    import: classpath:retail-kafka.yml,classpath:retail-redis.yml
+    import: classpath:retail-kafka.yml,classpath:retail-redis.yml,classpath:retail-observability.yml
   application:
     name: payment-service
   datasource:

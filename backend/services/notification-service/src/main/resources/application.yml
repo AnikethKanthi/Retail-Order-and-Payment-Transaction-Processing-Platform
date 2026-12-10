@@ -1,6 +1,6 @@
 spring:
   config:
-    import: classpath:retail-kafka.yml
+    import: classpath:retail-kafka.yml,classpath:retail-observability.yml
   application:
     name: notification-service
   datasource:

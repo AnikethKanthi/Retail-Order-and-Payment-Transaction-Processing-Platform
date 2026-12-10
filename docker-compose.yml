@@ -4,7 +4,7 @@ x-backend: &backend
   restart: unless-stopped
   networks: [retail]
   healthcheck:
-    test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:$${SERVER_PORT}/actuator/health"]
+    test: ["CMD-SHELL", "wget -qO /dev/null http://127.0.0.1:$${SERVER_PORT}/actuator/health/readiness"]
     interval: 10s
     timeout: 5s
     start_period: 45s

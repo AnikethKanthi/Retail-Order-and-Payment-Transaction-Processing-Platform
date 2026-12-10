@@ -40,10 +40,12 @@ events resolve the customer through the Order Service, so they can be processed
 before an order-created event arrives on the other topic. The Order Service
 consumes order-created and payment outcome events in the `retail-checkout-v1`
 group when managed checkout is enabled.
-Retryable consumer failures receive two retries with
-500 ms between attempts. Invalid JSON, unknown versions, and inconsistent
+Retryable consumer failures use bounded exponential backoff, starting at
+500 ms and doubling to a maximum of 5 seconds within a 15-second window.
+Invalid JSON, unknown versions, and inconsistent
 topic/key combinations go directly to the matching dead-letter topic.
 Failed dead-letter sends leave the source record eligible for redelivery.
+See [failure recovery](recovery.md) for replay steps and outbox retry behavior.
 
 `clean verify` tests the notification consumer using embedded Kafka.
 With `INVENTORY_DB_TEST=true` and a disposable migrated PostgreSQL instance,

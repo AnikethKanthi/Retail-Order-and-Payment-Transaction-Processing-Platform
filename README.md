@@ -37,6 +37,9 @@ passwords, or demo seed, copy `.env.example` to `.env` and set the
 `RETAIL_*` values. Use `smoke.ps1 -BaseUrl http://127.0.0.1:<port>` if you change
 the frontend port. The default database passwords are for local development.
 
+See [failure recovery](docs/recovery.md) for readiness probes, outbox retry
+behavior, dead-letter replay, and restart checks.
+
 `docker compose down` stops the stack and keeps PostgreSQL and Kafka data.
 For an isolated clean run without touching existing volumes, use a new project
 name, for example `docker compose -p retail-clean up --build`. If the main stack

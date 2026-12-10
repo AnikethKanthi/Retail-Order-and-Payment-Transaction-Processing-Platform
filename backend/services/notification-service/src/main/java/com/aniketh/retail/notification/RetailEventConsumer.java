@@ -7,6 +7,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.slf4j.MDC;
 
 @Component
 @ConditionalOnProperty(name = "retail.events.enabled", havingValue = "true")
@@ -24,6 +25,10 @@ class RetailEventConsumer {
             RetailEvents.PAYMENT_FAILED, RetailEvents.INVENTORY_RESERVED, RetailEvents.INVENTORY_FAILED
     })
     public void consume(ConsumerRecord<String, String> record) {
-        notifications.handle(decoder.decode(record));
+        var event = decoder.decode(record);
+        try (var eventId = MDC.putCloseable("eventId", event.eventId().toString());
+             var topic = MDC.putCloseable("eventTopic", record.topic())) {
+            notifications.handle(event);
+        }
     }
 }

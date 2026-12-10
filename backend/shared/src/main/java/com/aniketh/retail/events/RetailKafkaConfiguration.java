@@ -16,7 +16,7 @@ import org.springframework.kafka.listener.DefaultErrorHandler;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
-import org.springframework.util.backoff.FixedBackOff;
+import org.springframework.util.backoff.ExponentialBackOff;
 
 import java.util.List;
 import java.util.stream.Stream;
@@ -36,11 +36,21 @@ public class RetailKafkaConfiguration {
     }
 
     @Bean
-    DefaultErrorHandler retailKafkaErrorHandler(KafkaTemplate<String, String> kafka) {
+    DefaultErrorHandler retailKafkaErrorHandler(KafkaTemplate<String, String> kafka,
+            @Value("${retail.events.retry.initial-ms:500}") long initialDelay,
+            @Value("${retail.events.retry.multiplier:2}") double multiplier,
+            @Value("${retail.events.retry.max-ms:5000}") long maxDelay,
+            @Value("${retail.events.retry.max-elapsed-ms:15000}") long maxElapsed) {
+        if (initialDelay < 1 || multiplier < 1 || maxDelay < initialDelay || maxElapsed < initialDelay) {
+            throw new IllegalArgumentException("Invalid retail event retry backoff configuration.");
+        }
         var recoverer = new DeadLetterPublishingRecoverer(kafka,
                 (record, exception) -> new TopicPartition(record.topic() + ".dlt", record.partition()));
         recoverer.setFailIfSendResultIsError(true);
-        var handler = new DefaultErrorHandler(recoverer, new FixedBackOff(500L, 2L));
+        var backOff = new ExponentialBackOff(initialDelay, multiplier);
+        backOff.setMaxInterval(maxDelay);
+        backOff.setMaxElapsedTime(maxElapsed);
+        var handler = new DefaultErrorHandler(recoverer, backOff);
         handler.addNotRetryableExceptions(InvalidRetailEventException.class);
         return handler;
     }

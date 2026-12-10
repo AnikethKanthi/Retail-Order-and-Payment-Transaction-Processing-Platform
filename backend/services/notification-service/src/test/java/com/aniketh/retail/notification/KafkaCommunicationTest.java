@@ -28,7 +28,8 @@ import static org.mockito.Mockito.*;
         "retail.events.enabled=true",
         "spring.autoconfigure.exclude=org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration",
         "spring.kafka.admin.fail-fast=true",
-        "retail.events.partitions=1"
+        "retail.events.partitions=1",
+        "retail.events.retry.max-elapsed-ms=1500"
 })
 @EmbeddedKafka(kraft = true)
 @DirtiesContext

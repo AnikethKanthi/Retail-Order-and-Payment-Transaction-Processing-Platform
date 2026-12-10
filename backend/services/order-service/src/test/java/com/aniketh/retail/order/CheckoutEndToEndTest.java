@@ -157,6 +157,25 @@ class CheckoutEndToEndTest {
     }
 
     @Test
+    void pendingCheckoutRecoversAfterPaymentServiceRestart() throws Exception {
+        var checkout = createCheckout();
+        UUID paymentId = pendingPayment(checkout.orderId());
+        paymentProcess.destroy();
+        if (!paymentProcess.waitFor(5, TimeUnit.SECONDS)) {
+            paymentProcess.destroyForcibly().waitFor(5, TimeUnit.SECONDS);
+        }
+        paymentProcess = start("PAYMENT", PAYMENT_PORT);
+        await(() -> healthy(payments));
+
+        assertThat(paymentList(checkout.orderId()).size()).isEqualTo(1);
+        assertThat(paymentList(checkout.orderId()).get(0).path("id").asText())
+                .isEqualTo(paymentId.toString());
+        simulate(paymentId, "SUCCESS");
+        await(() -> "CONFIRMED".equals(orderStatus(checkout.orderId())));
+        stock(checkout.sku(), 3, 0, 3);
+    }
+
+    @Test
     void insufficientStockReleasesEarlierLinesAndSkipsPayment() throws Exception {
         var checkout = createCheckout(Map.of("sku", UUID.randomUUID().toString(), "productName", "Missing stock",
                 "quantity", 1, "unitPrice", 5));

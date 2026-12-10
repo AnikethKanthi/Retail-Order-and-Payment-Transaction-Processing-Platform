@@ -7,6 +7,7 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
+import org.slf4j.MDC;
 
 @Component
 @ConditionalOnProperty(name = "retail.checkout.enabled", havingValue = "true")
@@ -23,10 +24,14 @@ class CheckoutConsumer {
             RetailEvents.ORDER_CREATED, RetailEvents.PAYMENT_SUCCESS, RetailEvents.PAYMENT_FAILED
     })
     public void process(ConsumerRecord<String, String> record) {
-        switch (decoder.decode(record).payload()) {
-            case RetailEvents.OrderCreated order -> workflow.start(order);
-            case RetailEvents.PaymentCompleted payment -> workflow.complete(payment);
-            default -> throw new IllegalStateException("Unexpected checkout event.");
+        var event = decoder.decode(record);
+        try (var eventId = MDC.putCloseable("eventId", event.eventId().toString());
+             var topic = MDC.putCloseable("eventTopic", record.topic())) {
+            switch (event.payload()) {
+                case RetailEvents.OrderCreated order -> workflow.start(order);
+                case RetailEvents.PaymentCompleted payment -> workflow.complete(payment);
+                default -> throw new IllegalStateException("Unexpected checkout event.");
+            }
         }
     }
 }

@@ -76,8 +76,14 @@ class EventOutbox {
             Thread.currentThread().interrupt();
             throw new IllegalStateException("Interrupted while publishing retail event.", exception);
         } catch (ExecutionException | TimeoutException | RuntimeException exception) {
-            LOGGER.warn("Retail event {} will be retried for {}", message.id(), message.topic());
-            jdbc.sql("UPDATE " + table + " SET next_attempt_at = statement_timestamp() + interval '5 seconds' WHERE id = :id")
+            LOGGER.atWarn().addKeyValue("eventId", message.id()).addKeyValue("eventTopic", message.topic())
+                    .setCause(exception).log("Retail event publication failed; retry scheduled");
+            jdbc.sql("""
+                    UPDATE %s SET attempt_count = attempt_count + 1,
+                        next_attempt_at = statement_timestamp() +
+                            make_interval(secs => LEAST(300, 5 * (1 << LEAST(attempt_count, 6))))
+                    WHERE id = :id
+                    """.formatted(table))
                     .param("id", message.id()).update();
             return false;
         }
