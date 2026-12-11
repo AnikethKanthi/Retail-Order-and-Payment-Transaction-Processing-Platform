@@ -1,0 +1,46 @@
+name: Containers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compose:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate Compose configuration
+        run: docker compose config --quiet
+
+  backend-images:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [order-service, payment-service, inventory-service, notification-service]
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build service image
+        run: docker build --file backend/Dockerfile --target service --build-arg SERVICE=${{ matrix.service }} --tag retail-${{ matrix.service }}:ci .
+
+  database-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build migration image
+        run: docker build --file backend/Dockerfile --target migrate --tag retail-migrate:ci .
+
+  frontend-image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build frontend image
+        run: docker build --file frontend/Dockerfile --tag retail-frontend:ci frontend

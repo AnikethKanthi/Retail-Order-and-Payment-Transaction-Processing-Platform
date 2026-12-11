@@ -1,6 +1,8 @@
 # Retail-Order-and-Payment-Transaction-Processing-Platform
 
 The platform includes four Spring Boot services and a React frontend.
+Pull requests and pushes to `main` run the [CI pipeline](.github/workflows/README.md)
+for backend tests, frontend checks, and Docker image builds.
 
 ## Local Docker Compose
 
